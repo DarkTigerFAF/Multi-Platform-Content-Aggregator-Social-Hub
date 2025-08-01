@@ -285,7 +285,7 @@ CREATE TABLE collection_items (
 
 ## API Specifications
 
-### Authentication Endpoints
+### **User Management Service** (Port 8081)
 ```
 POST /api/auth/register
 POST /api/auth/login
@@ -293,36 +293,161 @@ POST /api/auth/refresh
 POST /api/auth/logout
 GET  /api/auth/profile
 PUT  /api/auth/profile
+POST /api/auth/connect/{platform} (GitHub, Reddit, YouTube)
+DELETE /api/auth/disconnect/{platform}
+GET  /api/auth/connected-accounts
 ```
 
-### Content Endpoints
+### **Content Ingestion Service** (Port 8082) - Internal/Admin Only
 ```
-GET  /api/content/feed/{feedId}
-GET  /api/content/trending
-GET  /api/content/search?q={query}&platforms={platforms}
-POST /api/content/interact (like, save, share)
-GET  /api/content/{contentId}
+POST /api/admin/ingestion/trigger/{platform}
+GET  /api/admin/ingestion/status
+GET  /api/admin/ingestion/health
+PUT  /api/admin/ingestion/schedule/{platform}
+GET  /api/admin/ingestion/stats
 ```
 
-### Feed Management Endpoints
+### **Content Processing Service** (Port 8083) - Internal Only
+```
+GET  /api/internal/content/processed/{contentId}
+POST /api/internal/content/reprocess/{contentId}
+GET  /api/internal/content/health
+```
+
+### **Feed Management Service** (Port 8084)
 ```
 GET    /api/feeds/user/{userId}
 POST   /api/feeds
 PUT    /api/feeds/{feedId}
 DELETE /api/feeds/{feedId}
-GET    /api/feeds/{feedId}/content
+GET    /api/feeds/{feedId}/content?page={page}&size={size}
+POST   /api/feeds/{feedId}/subscribe
+DELETE /api/feeds/{feedId}/unsubscribe
+GET    /api/feeds/public/trending
+GET    /api/feeds/recommendations
 ```
 
-### Social Features Endpoints
+### **Search Service** (Port 8086)
 ```
-POST   /api/comments
-GET    /api/comments/content/{contentId}
-POST   /api/follow/{userId}
-DELETE /api/follow/{userId}
-GET    /api/collections/user/{userId}
-POST   /api/collections
-POST   /api/collections/{collectionId}/items
+GET  /api/search?q={query}&platforms={platforms}&filters={filters}
+GET  /api/search/suggestions?q={partial_query}
+GET  /api/search/trending-queries
+POST /api/search/save-search
+GET  /api/search/saved-searches
+GET  /api/search/filters/available
 ```
+
+### **Social Features Service** (Port 8085)
+```
+# Comments
+POST   /api/social/comments
+GET    /api/social/comments/content/{contentId}
+PUT    /api/social/comments/{commentId}
+DELETE /api/social/comments/{commentId}
+POST   /api/social/comments/{commentId}/like
+DELETE /api/social/comments/{commentId}/unlike
+
+# Following
+POST   /api/social/follow/{userId}
+DELETE /api/social/unfollow/{userId}
+GET    /api/social/followers/{userId}
+GET    /api/social/following/{userId}
+GET    /api/social/follow-suggestions
+
+# Collections
+GET    /api/social/collections/user/{userId}
+POST   /api/social/collections
+PUT    /api/social/collections/{collectionId}
+DELETE /api/social/collections/{collectionId}
+POST   /api/social/collections/{collectionId}/items
+DELETE /api/social/collections/{collectionId}/items/{itemId}
+GET    /api/social/collections/{collectionId}/items
+POST   /api/social/collections/{collectionId}/share
+
+# Content Interactions
+POST   /api/social/content/{contentId}/like
+DELETE /api/social/content/{contentId}/unlike
+POST   /api/social/content/{contentId}/save
+DELETE /api/social/content/{contentId}/unsave
+POST   /api/social/content/{contentId}/share
+GET    /api/social/content/{contentId}/stats
+```
+
+### **Notification Service** (Port 8087)
+```
+# WebSocket Endpoint
+WS   /api/notifications/ws
+
+# REST Endpoints
+GET  /api/notifications/user/{userId}
+PUT  /api/notifications/{notificationId}/read
+PUT  /api/notifications/mark-all-read
+GET  /api/notifications/preferences
+PUT  /api/notifications/preferences
+POST /api/notifications/test/{userId}
+GET  /api/notifications/history
+```
+
+### **Analytics Service** (Port 8088)
+```
+# Public Analytics
+GET  /api/analytics/trending/content
+GET  /api/analytics/trending/platforms
+GET  /api/analytics/popular/tags
+
+# User Analytics (Personal Dashboard)
+GET  /api/analytics/user/{userId}/activity
+GET  /api/analytics/user/{userId}/interests
+GET  /api/analytics/user/{userId}/reading-time
+
+# Admin Analytics
+GET  /api/admin/analytics/user-engagement
+GET  /api/admin/analytics/platform-performance
+GET  /api/admin/analytics/content-metrics
+GET  /api/admin/analytics/system-health
+```
+
+### **Content Gateway Endpoints** (Via API Gateway - Port 8080)
+```
+# Unified Content Access
+GET  /api/content/feed/{feedId}
+GET  /api/content/trending
+GET  /api/content/{contentId}
+GET  /api/content/discover
+GET  /api/content/categories
+```
+
+---
+
+## Service Communication Patterns
+
+### **Direct API Calls (Synchronous)**
+```
+API Gateway → All Services (routing requests)
+Feed Management → Search Service (query content)
+Social Features → User Management (validate users)  
+Notification Service → User Management (get user preferences)
+```
+
+### **Event-Driven Communication (Asynchronous)**
+```
+Content Ingestion → Kafka → Content Processing
+Content Processing → Kafka → Feed Management
+User Activity → RabbitMQ → Analytics Service
+System Events → RabbitMQ → Notification Service
+```
+
+### **Internal-Only Services**
+- **Content Ingestion**: Only has admin endpoints for monitoring/control
+- **Content Processing**: Internal service, no direct user access
+- **Analytics**: Mostly internal data collection, some read endpoints
+
+### **Public-Facing Services**
+- **User Management**: Authentication and profile management
+- **Feed Management**: Core user feature - custom feeds
+- **Search Service**: Content discovery across platforms
+- **Social Features**: Comments, follows, collections
+- **Notification Service**: Real-time updates to users
 
 ---
 
